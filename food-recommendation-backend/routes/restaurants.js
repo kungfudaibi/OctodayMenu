@@ -29,7 +29,7 @@ router.get('/', async (req, res) => {
     }
 
     const restaurantsQuery = `
-      SELECT id, name, window_number, image_url
+      SELECT id, name, campus, floor, store_name, window_number, image_url, average_rating, rating_count, dish_count
       FROM restaurants
       ${whereClause}
       ORDER BY ${orderBy}

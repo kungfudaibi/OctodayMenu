@@ -51,6 +51,10 @@ const getRandomRecommendations = async (userId, limit = 10, excludeTried = true)
     restaurant: {
       id: row.restaurant_id,
       name: row.restaurant_name,
+      campus: row.campus,
+      floor: row.floor,
+      store_name: row.store_name,
+      window_number: row.window_number,
       location: `${row.campus} ${row.floor}楼 ${row.store_name} ${row.window_number ? `第${row.window_number}号窗口` : ''}`.trim(),
       image_url: row.restaurant_image ? `/data/${row.restaurant_image}` : null
     },

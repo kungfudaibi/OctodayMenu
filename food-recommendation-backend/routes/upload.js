@@ -133,9 +133,12 @@ router.get('/menu/:uploadId/result', auth, async (req, res) => {
       });
     }
     
-    // 返回识别结果
-    const resultData = JSON.parse(uploadResult.result_data);
-    
+    // 返回识别结果（result_data 是 JSONB，pg 通常会直接返回对象）
+    const rawResultData = uploadResult.result_data;
+    const resultData = typeof rawResultData === 'string'
+      ? JSON.parse(rawResultData)
+      : (rawResultData || {});
+
     res.json({
       success: true,
       data: {

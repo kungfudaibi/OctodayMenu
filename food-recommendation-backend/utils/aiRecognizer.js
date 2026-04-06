@@ -102,25 +102,30 @@ const parseRecognitionResult = (parsedData, providedRestaurantId, windowNumber) 
     // }
 
     const restaurant = {
-      id: providedRestaurantId || null,
+      id: normalizeRestaurantId(providedRestaurantId),
       name: parsedData.店名 || parsedData.restaurant_name || "未知餐厅",
-      window_number: windowNumber || parsedData.window_number || "未知"
+      window_number: normalizeWindowNumber(windowNumber || parsedData.window_number || "未知")
     };
 
     const dishes = [];
-    if (parsedData.菜品 && Array.isArray(parsedData.菜品)) {
-      for (const dish of parsedData.菜品) {
-        const priceInfo = parsePrice(dish.价格 || dish.price || "0");
+    const dishList = (Array.isArray(parsedData.菜品) && parsedData.菜品)
+      || (Array.isArray(parsedData.菜品列表) && parsedData.菜品列表)
+      || (Array.isArray(parsedData.菜品及价格) && parsedData.菜品及价格)
+      || (Array.isArray(parsedData.dishes) && parsedData.dishes)
+      || [];
 
-        dishes.push({
-          name: dish.名称 || dish.name || "未知菜品",
-          price: priceInfo.price,
-          min_price: priceInfo.minPrice,
-          max_price: priceInfo.maxPrice,
-          original_price_text: dish.价格 || dish.price || "",
-          confidence: dish.confidence || 0.9
-        });
-      }
+    for (const dish of dishList) {
+      const priceInfo = parsePrice(dish.价格 || dish.price || "0");
+      const dishName = (dish.名称 || dish.品类 || dish.name || dish.title || "未知菜品").toString();
+
+      dishes.push({
+        name: dishName,
+        price: priceInfo.price,
+        min_price: priceInfo.minPrice,
+        max_price: priceInfo.maxPrice,
+        original_price_text: dish.价格 || dish.price || "",
+        confidence: dish.confidence || 0.9
+      });
     }
 
     return {
@@ -133,6 +138,19 @@ const parseRecognitionResult = (parsedData, providedRestaurantId, windowNumber) 
     console.error('Error parsing recognition result:', error);
     throw new Error('Failed to parse AI recognition result');
   }
+};
+
+const normalizeRestaurantId = (value) => {
+  if (value === undefined || value === null || value === '') return null;
+  const parsed = Number.parseInt(String(value), 10);
+  return Number.isFinite(parsed) ? parsed : null;
+};
+
+const normalizeWindowNumber = (value) => {
+  if (value === undefined || value === null || value === '') return null;
+  const text = String(value).trim();
+  if (!text || text === '未知') return null;
+  return text;
 };
 
 // 解析价格文本
@@ -164,40 +182,58 @@ const saveRecognitionResults = async (recognitionResult, uploadId) => {
   try {
     client = await require('../config/database').getClient();
 
-    await client.query('BEGIN');
+    let restaurantId = normalizeRestaurantId(recognitionResult?.restaurant?.id);
+    const restaurantName = (recognitionResult?.restaurant?.name || '').trim() || '未知餐厅';
+    const windowNumber = normalizeWindowNumber(recognitionResult?.restaurant?.window_number);
 
-    let restaurantId = recognitionResult.restaurant.id;
+    // 说明：不要在这里开启事务。
+    // 该函数是“尽力写库”，以前用了 BEGIN 但遇到任意 SQL 失败会导致事务进入 aborted，
+    // 之后所有语句都变成 25P02，并且如果没 ROLLBACK 还会把连接带回池里，污染后续请求。
 
-    // 如果没有提供餐厅ID，创建新餐厅
+    // 如果没有提供餐厅ID，尝试按 name/window_number 查找；找不到再插入（带默认 floor）。
     if (!restaurantId) {
-      try {
-        const restaurantResult = await client.query(
-          `INSERT INTO restaurants (name, window_number)
-           VALUES ($1, $2)
-           ON CONFLICT (name, window_number) DO UPDATE SET
-             name = EXCLUDED.name
-           RETURNING id`,
-          [recognitionResult.restaurant.name, recognitionResult.restaurant.window_number]
-        );
-        restaurantId = restaurantResult.rows[0].id;
-      } catch (error) {
-        console.warn('Failed to insert/update restaurant, using name-based lookup:', error.message);
-        // 尝试查找现有餐厅
-        const existingRestaurant = await client.query(
-          'SELECT id FROM restaurants WHERE name = $1',
-          [recognitionResult.restaurant.name]
-        );
-        if (existingRestaurant.rows.length > 0) {
-          restaurantId = existingRestaurant.rows[0].id;
+      if (restaurantName !== '未知餐厅') {
+        try {
+          const lookup = windowNumber
+            ? await client.query(
+                'SELECT id FROM restaurants WHERE name = $1 AND window_number = $2 LIMIT 1',
+                [restaurantName, windowNumber]
+              )
+            : await client.query(
+                'SELECT id FROM restaurants WHERE name = $1 LIMIT 1',
+                [restaurantName]
+              );
+
+          if (lookup.rows.length > 0) {
+            restaurantId = lookup.rows[0].id;
+          }
+        } catch (error) {
+          console.warn('Failed to lookup restaurant:', error.message);
+        }
+
+        if (!restaurantId) {
+          try {
+            // floor 在部分数据库 schema 中是 NOT NULL（且 1-2），这里给一个保守默认值 1。
+            // 如果你希望更准确，建议前端在上传时传 restaurant_id。
+            const insertResult = await client.query(
+              `INSERT INTO restaurants (name, floor, window_number)
+               VALUES ($1, $2, $3)
+               RETURNING id`,
+              [restaurantName, 1, windowNumber]
+            );
+            restaurantId = insertResult.rows[0].id;
+          } catch (error) {
+            console.warn('Failed to insert restaurant:', error.message);
+          }
         }
       }
     }
 
-    // 插入菜品
-    if (restaurantId && Array.isArray(recognitionResult.dishes)) {
+    // 插入/更新菜品（逐条 best-effort）
+    if (restaurantId && Array.isArray(recognitionResult?.dishes)) {
       for (const dish of recognitionResult.dishes) {
-        const dishName = dish.name || '未知菜品';
-        const parsedPrice = Number.parseFloat(dish.price);
+        const dishName = (dish?.name || '').trim() || '未知菜品';
+        const parsedPrice = Number.parseFloat(dish?.price);
         const normalizedPrice = Number.isFinite(parsedPrice) ? parsedPrice : 0;
 
         try {
@@ -222,11 +258,9 @@ const saveRecognitionResults = async (recognitionResult, uploadId) => {
       }
     }
 
-    await client.query('COMMIT');
-
   } catch (error) {
-    console.error('Database operation failed:', error);
-    // 不抛出错误，继续处理
+    // 注意：这里不要吞掉“原始错误上下文”。25P02 通常只是后续症状。
+    console.error('Database operation failed (saveRecognitionResults):', error);
   } finally {
     if (client) {
       client.release();

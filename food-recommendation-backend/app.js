@@ -1,4 +1,5 @@
 const express = require('express');
+const path = require('path');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
@@ -10,6 +11,7 @@ let buildAuthenticatedRouter;
 let buildRouter;
 let AdminJS;
 let AdminJSSQLAdapter;
+let AdminJSComponentLoader;
 
 // 导入路由
 const authRoutes = require('./routes/auth');
@@ -92,6 +94,8 @@ async function setupAdmin() {
     const SQLImport = await import('@adminjs/sql');
 
     AdminJS = AdminJSImport.default;
+    // v7 使用命名导出 ComponentLoader
+    AdminJSComponentLoader = AdminJSImport.ComponentLoader;
     const AdminJSExpressResolved = AdminJSExpressImport.default || AdminJSExpressImport;
     buildAuthenticatedRouter = AdminJSExpressResolved.buildAuthenticatedRouter;
     buildRouter = AdminJSExpressResolved.buildRouter;
@@ -109,11 +113,63 @@ async function setupAdmin() {
       database: process.env.DB_NAME,
     }).init();
 
+    // 自定义组件加载器，用于仪表盘与自定义页面
+    const componentLoader = AdminJSComponentLoader ? new AdminJSComponentLoader() : null;
+    const DashboardComponent = componentLoader ? componentLoader.add(
+      'Dashboard',
+      path.join(__dirname, 'admin/components/Dashboard.jsx')
+    ) : undefined;
+
+    const AnalyticsComponent = componentLoader ? componentLoader.add(
+      'Analytics',
+      path.join(__dirname, 'admin/components/Analytics.jsx')
+    ) : undefined;
+
     const admin = new AdminJS({
       rootPath: '/admin',
       branding: { companyName: 'Octoday Menu Admin' },
-      // 注册全部表作为资源
       databases: [db],
+      componentLoader: componentLoader || undefined,
+      // 自定义仪表盘：前端组件 + 后端数据处理
+      dashboard: {
+        component: DashboardComponent,
+        handler: async (req, res) => {
+          try {
+            const [{ rows: [{ count: restaurantCount }] }, { rows: [{ count: dishCount }] }] = await Promise.all([
+              pool.query('SELECT COUNT(*)::int AS count FROM restaurants'),
+              pool.query('SELECT COUNT(*)::int AS count FROM dishes')
+            ]);
+            return res.json({
+              meta: {
+                restaurantCount,
+                dishCount,
+              }
+            });
+          } catch (err) {
+            console.error('Dashboard handler error:', err);
+            return res.json({ meta: { error: 'Failed to load stats' } });
+          }
+        }
+      },
+      // 自定义页面示例：可扩展为运营报表、批量任务等
+      pages: {
+        Analytics: {
+          icon: 'Activity',
+          component: AnalyticsComponent,
+          handler: async (req, res) => {
+            try {
+              const [{ rows: restaurants }, { rows: dishes }] = await Promise.all([
+                pool.query('SELECT id, name, location FROM restaurants ORDER BY id DESC LIMIT 10'),
+                pool.query('SELECT id, name, restaurant_id FROM dishes ORDER BY id DESC LIMIT 10')
+              ]);
+              return res.json({ data: { restaurants, dishes } });
+            } catch (err) {
+              console.error('Analytics handler error:', err);
+              return res.json({ data: { error: 'Failed to load latest records' } });
+            }
+          }
+        }
+      }
     });
 
     // 开发环境启动前端打包监听，以生成 Admin 前端资源
@@ -174,7 +230,6 @@ setupAdmin().finally(() => {
 });
 
 // 处理未捕获的异常
-// 优雅关闭函数：关闭 HTTP 服务与数据库连接后退出
 let shuttingDown = false;
 async function gracefulShutdown(code = 0) {
   if (shuttingDown) return;

@@ -96,17 +96,13 @@ PORT=4444 ./scripts/run_api_tests.sh
 - **GET /user/history** — 状态: 200 OK（测试环境返回空历史）
   - 示例文件：`results/api_test_outputs/user_history.json`
 
-- **GET /user/favorites** — 状态: 200 OK（测试环境返回空数组；历史上曾因 DB 字段命名导致 500，已修复）
+- **GET /user/favorites** — 状态: 200 OK
   - 示例文件：`results/api_test_outputs/user_favorites.json`
 
 - **POST /api/upload/menu (无文件)** — 状态: 401 AUTH_REQUIRED（需要认证）
   - 示例文件：`results/api_test_outputs/upload_no_file.json`
 
-说明与建议：
 
-- 测试脚本位于：`scripts/run_api_tests.sh`，它会依次注册并登录一个临时用户（获取 JWT），然后调用上述端点并将响应保存到 `results/api_test_outputs/` 目录下；你可以直接查看这些 JSON 文件以获取每个端点的原始响应。
-- 如果你在部署到新数据库或 CI 环境遇到 500 错误，请先确认数据库 schema 是否包含代码期望的列（例如 `average_rating`、`rating_count`、`dish_count` 等），或者在代码中添加 null-safe 处理。仓库迁移文件：`migrations/create_tabels.sql`。
-- 最近我们移除了临时向客户端暴露错误堆栈的调试改动，错误现在通过统一错误处理中间件以标准格式返回并记录到服务器日志。
 
 
 ## API基础信息

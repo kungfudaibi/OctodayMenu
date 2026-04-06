@@ -1,0 +1,55 @@
+<template>
+  <view class="container">
+    <text class="title">用户协议</text>
+    <scroll-view class="content" scroll-y>
+      <text class="agreement-text">
+        这里是用户协议的内容...
+      </text>
+    </scroll-view>
+    <button class="agree-button" @click="agree">我同意</button>
+    <button class="disagree-button" @click="disagree">我不同意</button>
+  </view>
+</template>
+
+<script>
+export default {
+  methods: {
+    agree() {
+      // 用户同意协议的处理逻辑
+      uni.navigateTo({
+        url: '/pages/ucenter/ucenter'
+      });
+    },
+    disagree() {
+      // 用户不同意协议的处理逻辑
+      uni.showToast({
+        title: '您必须同意协议才能继续',
+        icon: 'none'
+      });
+    }
+  }
+}
+</script>
+
+<style scoped>
+.container {
+  padding: 20px;
+}
+.title {
+  font-size: 24px;
+  font-weight: bold;
+  margin-bottom: 20px;
+}
+.content {
+  height: 400px;
+  border: 1px solid #ccc;
+  padding: 10px;
+}
+.agreement-text {
+  font-size: 16px;
+}
+.agree-button, .disagree-button {
+  margin-top: 20px;
+  width: 100%;
+}
+</style>

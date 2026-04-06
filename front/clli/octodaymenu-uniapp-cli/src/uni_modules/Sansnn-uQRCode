@@ -1,0 +1,8 @@
+// index.js
+import uQRCode from './uQRCode.vue';
+
+export default {
+  install(Vue) {
+    Vue.component('uQRCode', uQRCode);
+  }
+};

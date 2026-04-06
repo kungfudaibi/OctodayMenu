@@ -1,0 +1,20 @@
+[
+  {
+    "pagePath": "pages/list/list",
+    "text": "列表",
+    "iconPath": "static/tabbar/icon_list.png",
+    "selectedIconPath": "static/tabbar/icon_list_active.png"
+  },
+  {
+    "pagePath": "pages/recommend/recommend",
+    "text": "推荐",
+    "iconPath": "static/tabbar/icon_recommend.png",
+    "selectedIconPath": "static/tabbar/icon_recommend_active.png"
+  },
+  {
+    "pagePath": "pages/ucenter/ucenter",
+    "text": "个人中心",
+    "iconPath": "static/tabbar/icon_ucenter.png",
+    "selectedIconPath": "static/tabbar/icon_ucenter_active.png"
+  }
+]

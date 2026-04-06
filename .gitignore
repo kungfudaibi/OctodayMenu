@@ -1,0 +1,90 @@
+## =============================
+## OctodayMenu (monorepo) ignore
+## Focus: secrets, generated files, local dev artifacts
+## =============================
+
+# ---- Secrets / env ----
+.env
+.env.*
+*.env
+
+# Common secret/key files
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+*.jks
+
+# ---- Node / JS ----
+node_modules/
+.npm/
+.pnpm-store/
+.yarn/
+
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# ---- Logs ----
+logs/
+*.log
+
+# ---- OS / Editor ----
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# ---- Build / coverage ----
+dist/
+build/
+coverage/
+.nyc_output/
+
+# ---- uni-app / HBuilderX outputs ----
+unpackage/
+.hbuilderx/
+*.map
+
+# ---- Backend runtime / generated assets ----
+# Uploads: ignore generated menu images, keep test fixture.
+food-recommendation-backend/uploads/tmp/
+food-recommendation-backend/uploads/menu-*.png
+food-recommendation-backend/uploads/menu-*.jpg
+food-recommendation-backend/uploads/menu-*.jpeg
+food-recommendation-backend/uploads/menu-*.webp
+!food-recommendation-backend/uploads/1.png
+
+# AI recognition generated results (often contains user data)
+food-recommendation-backend/results/content_*.txt
+food-recommendation-backend/results/parsed_*.json
+food-recommendation-backend/results/result_*.json
+food-recommendation-backend/batch_results_*.json
+
+# Any API test outputs (auto-generated)
+food-recommendation-backend/results/api_test_outputs/
+
+# Local database dumps / files
+*dump*.sql
+*backup*.sql
+*.sqlite
+*.sqlite3
+*.db
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# ---- Frontend build outputs ----
+front/**/dist/
+front/**/build/
+front/**/.vite/
+
+# ---- Misc ----
+*.tgz
+*.swp
+*.swo

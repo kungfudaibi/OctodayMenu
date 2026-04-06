@@ -68,7 +68,7 @@ def main():
     print("已准备好请求，正在发送...")
     try:
         completion = client.chat.completions.create(
-            model="qwen3-vl-plus",
+            model="qwen3.5-flash",
             messages=[{"role": "user", "content": messages}],
         )
         

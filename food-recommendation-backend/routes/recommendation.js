@@ -41,17 +41,7 @@ router.get('/random', auth, async (req, res) => {
     res.json({
       success: true,
       data: {
-        recommendations: recommendations.map(row => ({
-          dish: {
-            // ...
-            image_url: row.dish_image ? `/data/${row.dish_image}` : null,
-            // ...
-          },
-          restaurant: {
-            // ...
-            image_url: row.restaurant_image ? `/data/${row.restaurant_image}` : null
-          },
-        })),
+        recommendations,
         user_preferences: userPreferences
       }
     });
